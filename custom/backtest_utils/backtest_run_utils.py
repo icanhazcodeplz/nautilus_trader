@@ -1,4 +1,5 @@
 import shutil
+from decimal import Decimal
 import traceback
 import glob
 import os
@@ -7,6 +8,8 @@ from custom.backtest_scripts.backtest_config import DATA_VENUE, prob_fill_on_lim
 from custom.backtest_scripts.backtest_config import OPEN_REPLACE_LATENCY_WINDOWS
 from custom.backtest_utils.open_replace_latency import OpenReplaceLatency
 from custom.nt_extensions.limit_fill_model import LimitFillModel
+from custom.nt_extensions.per_share_fee_model import PerShareFeeModel
+from custom.nt_extensions.trade_through_fill_model import TradeThroughFillModel
 from custom.utils.orders_to_trades import orders_to_trades
 from custom.backtest_utils.load_catalog_data import BACKTESTING_CATALOG
 from custom.utils.run_utils import performance_stats
@@ -101,6 +104,36 @@ def add_default_venue(engine, random_seed):
                 cancel_latency_ns=latency_model.cancel_latency_nanos,
             ),
         )
+
+
+def add_bar_venue(engine, starting_capital, leverage, commission_per_share):
+    """
+    Add a venue for strategies that trade on bars rather than ticks.
+
+    Orders are matched against each bar's open, high, low and close in turn, a stop order filling
+    at its trigger price, or at the open when the bar gaps through it. The tick venue's latency
+    and limit fill models model sub-second behavior, which a bar can't resolve, so neither is used.
+    """
+    engine.add_venue(
+        venue=Venue(DATA_VENUE),
+        book_type=BookType.L1_MBP,
+        oms_type=OmsType.NETTING,
+        account_type=AccountType.MARGIN,
+        base_currency=USD,
+        starting_balances=[Money(starting_capital, USD)],
+        default_leverage=Decimal(leverage),
+        fee_model=PerShareFeeModel(commission_per_share, USD),
+        # Without it a limit order (the ORB take profit) never fills; see the model
+        fill_model=TradeThroughFillModel(),
+        # A stop order whose trigger is already in the market fills at the market
+        reject_stop_orders=False,
+        # Whether a bar's high or low came first is unknown; guess from which the open is nearer
+        bar_adaptive_high_low_ordering=True,
+        # Process an order as it is submitted, not after the bar that prompted it. A stop loss
+        # sent on an entry's fill is then working for the rest of the entry's bar, and fills at
+        # its own price there. Queued, it would arrive after the bar and fill at the close.
+        use_message_queue=False,
+    )
 
 
 def run_strategy(strategy, engine: BacktestEngine, run_config, artifacts_io=None, raise_errors=False):
