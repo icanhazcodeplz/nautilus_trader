@@ -178,7 +178,7 @@ if __name__ == "__main__":
     # )
 
     symbol = "AMZN"
-
+    day_strs = catalog_days_available(symbol)
     day_strs = [d for d in day_strs if d.startswith("2026")]
     for day_str in day_strs:
         print(f"\nRUNNING {config.config_hash}: {day_str}")
