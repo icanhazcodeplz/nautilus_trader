@@ -468,6 +468,10 @@ class BaseStrategy(Strategy):
         """
         return self.stop_loss
 
+    def _stop_trigger_price(self, tick: TradeTick) -> float:
+        """The price compared with the stop. Subclasses override to smooth out stray prints."""
+        return float(tick.price)
+
     def _stop_out_if_needed(self, tick: TradeTick):
         if self.position_qty == 0:
             if self._stopping_out:
@@ -489,7 +493,7 @@ class BaseStrategy(Strategy):
             self.log.debug(f"Setting stop price to {self.stop_price}")
 
         if self.stop_price is not None or force_exit:
-            if force_exit or (float(tick.price) - float(self.stop_price)) * sign <= 0:
+            if force_exit or (self._stop_trigger_price(tick) - float(self.stop_price)) * sign <= 0:
                 self._stopping_out = True
                 # Also set here, so a stop-out that never reaches flat (price recovers and
                 # _stopping_out clears) still pauses entries

@@ -33,6 +33,7 @@ def run_single_backtest(
     analyze:bool=False,
     bypass_logging:bool=False,
     raise_errors:bool=False,
+    strategy_cls=MomoStrategy,
 ):
     start_time = pd.Timestamp.now()
     random.seed(random_seed)
@@ -57,7 +58,7 @@ def run_single_backtest(
     )
     register_custom_statistics(engine.portfolio.analyzer)
 
-    strategy = MomoStrategy(config=config, symbol=symbol)
+    strategy = strategy_cls(config=config, symbol=symbol)
 
     if allow_trading_times is not None:
         strategy.allow_trading_times = allow_trading_times
